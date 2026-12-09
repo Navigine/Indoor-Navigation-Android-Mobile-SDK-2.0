@@ -2,6 +2,15 @@
 All notable changes to this project will be documented in this file
 adheres to [Semantic Versioning](http://semver.org/).
 
+## 2.30.0
+* Added **LocationWindow.scaleBarEnabled** and **scaleBarAlignment** (**ScaleBarAlignment**, default left + bottom). The bar is off by default. The label is a 1-2-5 step (50 m, 100 m, 1 km); between steps the bar width changes.
+* Added a screen-space paint overlay drawn in the map frame: Android **LocationView.onPaintOverlay** / **updateOverlay**, iOS **NCLocationView.drawOverlayRect** / **paintDelegate** / **updateOverlay**, Flutter **LocationView.onPaintOverlay** / **updateOverlay**.
+* Breaking: **TrackingSdk.getLiveObjectsLayer** now takes **liveNotificationsManager**. An active notification condition blinks the matching object's title outline.
+* **PolylineMapObject**: a longer polyline on the same floor that starts with the current vertices keeps the mesh and appends the tail. Map polylines are drawn in the meter frame.
+* Simplified polygons with holes and cancellable tile builds.
+* Fixed **NavigineSdk.reset** after **TrackingSdk.setConfig()**.
+* Fixed Flutter native callbacks after the Dart isolate detaches.
+
 ## 2.29.1
 * Hotfix shaders type alignment on new Android simulators
 
