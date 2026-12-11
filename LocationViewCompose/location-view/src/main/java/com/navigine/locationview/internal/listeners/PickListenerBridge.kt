@@ -3,7 +3,6 @@ package com.navigine.locationview.internal.listeners
 import android.graphics.PointF
 import com.navigine.idl.java.MapObjectPickResult
 import com.navigine.idl.java.PickListener
-import java.util.HashMap
 
 /**
  * Bridges Navigine [PickListener] to Kotlin lambdas.

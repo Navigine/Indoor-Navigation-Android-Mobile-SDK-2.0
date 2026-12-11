@@ -105,11 +105,13 @@ NavigineLocation(
     cameraPositionState = cameraState
 )
 
-LaunchedEffect(Unit) {
+LaunchedEffect(target) {
     cameraState.flyTo(
-        camera = Camera(point = GlobalPoint(55.751244, 37.618423), zoom = 18f, rotation = 0f, tilt = 0f),
+        camera = Camera(GlobalPoint(target.latitude, target.longitude), 18f, 0f, 0f),
         durationMs = 1000
-    )
+    ) { finished ->
+        if (finished) { /* camera arrived */ }
+    }
 }
 ```
 

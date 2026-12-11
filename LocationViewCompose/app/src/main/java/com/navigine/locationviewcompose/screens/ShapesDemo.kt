@@ -39,7 +39,6 @@ import com.navigine.locationviewcompose.Utils.SUBLOC_ID
 import com.navigine.model.ModelProvider
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
-import kotlin.collections.firstOrNull
 
 private val LINE_OFFSETS_PX = listOf(0f to 0f, 30f to 60f, 80f to 60f)
 private val POLY_OFFSETS_PX = listOf(10f to 4f, 26f to 56f, 84f to 18f)
