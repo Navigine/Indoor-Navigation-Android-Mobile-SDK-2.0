@@ -4,20 +4,30 @@ import android.util.Log
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.navigine.idl.java.*
+import com.navigine.idl.java.Config
+import com.navigine.idl.java.LiveDataManager
+import com.navigine.idl.java.NavigineSdk
+import com.navigine.idl.java.ObjectListManager
+import com.navigine.idl.java.TrackingAuthListener
+import com.navigine.idl.java.TrackingSdk
 import com.navigine.locationview.tracking.DefaultTrackingNavigineLocation
 import kotlinx.coroutines.delay
 
-private const val TEST_EMAIL = "123@navigine.com"
-private const val TEST_PASSWORD = "123"
+private const val TEST_EMAIL = "123123@navigine.com"
+private const val TEST_PASSWORD = "123123"
 private const val AUTH_SERVER = "https://ips.navigine.com"
 private const val CLIENT_SERVER = "https://ips.navigine.com"
 private const val TRACKING_URL = "https://rtls.navigine.com"
@@ -37,6 +47,8 @@ internal fun TrackingDemo() {
     val navigineSdk = remember { NavigineSdk.getInstance() }
     val authManager = remember { sdk.authManager }
     val locationManager = remember { navigineSdk.locationManager }
+    val applicationManager = remember { sdk.getApplicationManager(authManager) }
+    val notificationManager = remember{ sdk.getLiveNotificationsManager(authManager, applicationManager) }
 
     val authListener = remember {
         object : TrackingAuthListener() {
@@ -108,6 +120,7 @@ internal fun TrackingDemo() {
             modifier = Modifier.weight(1f),
             liveDataManager = liveDataManager,
             objectListManager = objectListManager,
+            liveNotificationsManager = notificationManager,
             isVisible = mapVisible,
             onObjectClick = { info ->
                 Log.d(VISIBILITY_TEST_TAG, "object click: ${info.`object`.id}")
