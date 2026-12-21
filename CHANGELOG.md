@@ -2,6 +2,9 @@
 All notable changes to this project will be documented in this file
 adheres to [Semantic Versioning](http://semver.org/).
 
+## 2.30.1
+* Fixed public Android and Flutter releases to exclude the optional Tracking SDK and its generated Dart bindings.
+
 ## 2.30.0
 * Added **LocationWindow.scaleBarEnabled** and **scaleBarAlignment** (**ScaleBarAlignment**, default left + bottom). The bar is off by default. The label is a 1-2-5 step (50 m, 100 m, 1 km); between steps the bar width changes.
 * Added a screen-space paint overlay drawn in the map frame: Android **LocationView.onPaintOverlay** / **updateOverlay**, iOS **NCLocationView.drawOverlayRect** / **paintDelegate** / **updateOverlay**, Flutter **LocationView.onPaintOverlay** / **updateOverlay**.
