@@ -4,7 +4,7 @@ Publish-LocationViewCompose-To-Central:
   stage: Upload
   tags:
     - docker-images
-  image: "$DOCKER_REGISTRY/android_app:latest"
+  image: "$DOCKER_REGISTRY/android/android_app:latest"
   rules:
     - when: manual
   variables:
@@ -253,7 +253,7 @@ Publish-LocationViewCompose-Tracking-To-GitLab:
   stage: Upload
   tags:
     - docker-images
-  image: "$DOCKER_REGISTRY/android_app:latest"
+  image: "$DOCKER_REGISTRY/android/android_app:latest"
   rules:
     - when: manual
   variables:

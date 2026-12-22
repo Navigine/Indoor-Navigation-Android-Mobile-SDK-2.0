@@ -2,6 +2,7 @@ package com.navigine.locationview.internal.updates
 
 import com.navigine.idl.java.LocationWindow
 import com.navigine.idl.java.MapFilterCondition
+import com.navigine.idl.java.ScaleBarAlignment
 import com.navigine.locationview.settings.LocationUiSettings
 
 private const val LAYER_BARRIER = "barrier"
@@ -38,5 +39,15 @@ internal fun applyUiSettings(
                 arrayListOf(MapFilterCondition(PROPERTY_GEOMETRY, values))
             )
         }
+    }
+
+    if (prev == null || ui.scaleBarPlacement != prev.scaleBarPlacement) {
+        val placement = ui.scaleBarPlacement
+        runCatching {
+            window.scaleBarAlignment = ScaleBarAlignment(placement.horizontal, placement.vertical)
+        }
+    }
+    if (prev == null || ui.isScaleBarEnabled != prev.isScaleBarEnabled) {
+        runCatching { window.scaleBarEnabled = ui.isScaleBarEnabled }
     }
 }

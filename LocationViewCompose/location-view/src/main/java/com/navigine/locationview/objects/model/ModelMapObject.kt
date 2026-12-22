@@ -4,7 +4,6 @@ package com.navigine.locationview.objects.model
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ComposeNode
 import androidx.compose.runtime.currentComposer
-import com.navigine.idl.java.LocationPoint
 import com.navigine.idl.java.MapObjectType
 import com.navigine.idl.java.ModelMapObject
 import com.navigine.locationview.NavigineMapComposable

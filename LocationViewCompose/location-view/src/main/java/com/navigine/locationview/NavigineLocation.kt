@@ -2,7 +2,6 @@ package com.navigine.locationview
 
 import android.content.ComponentCallbacks2
 import android.content.res.Configuration
-import android.util.Log
 import android.view.View
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Composition
@@ -28,7 +27,6 @@ import com.navigine.locationview.camera.NavCameraPositionState
 import com.navigine.locationview.camera.rememberNavCameraPositionState
 import com.navigine.locationview.effects.LocalLocationWindow
 import com.navigine.locationview.internal.LocationViewHolder
-import com.navigine.locationview.internal.listeners.CameraListenerBridge
 import com.navigine.locationview.internal.node.LocationApplier
 import com.navigine.locationview.internal.node.LocationRootNode
 import com.navigine.locationview.internal.node.ifValid
@@ -176,6 +174,7 @@ public fun NavigineLocation(
     val lifecycleOwner = LocalLifecycleOwner.current
     val viewHolder = remember(context) { LocationViewHolder() }
     val windowState: MutableState<LocationWindow?> = remember { mutableStateOf(null) }
+    val cameraStateRef = rememberUpdatedState(cameraPositionState)
     val onWindowReadyState = rememberUpdatedState(onWindowReady)
 
     var glChild by remember { mutableStateOf<View?>(null) }
@@ -188,6 +187,7 @@ public fun NavigineLocation(
                     glChild = findGlChild(lv)
                     val win = lv.locationWindow
                     windowState.value = win
+                    cameraStateRef.value.attach(win)
                     onWindowReadyState.value.invoke(win)
                 }
             }
@@ -257,19 +257,9 @@ public fun NavigineLocation(
         DisposableEffect(window, cameraPositionState) {
             if (window == null) return@DisposableEffect onDispose {}
 
-            cameraPositionState.window = window
+            cameraPositionState.attach(window) // idempotent, needed when changing cameraPositionState
 
-            // Register sdk camera listener -> state.
-            val cameraBridge = CameraListenerBridge(cameraPositionState)
-            window.ifValid {
-                runCatching { addCameraListener(cameraBridge) }
-                    .onFailure { Log.e("NavigineLocation", "Failed to add camera listener", it) }
-            }
-
-            onDispose {
-                window.ifValid { runCatching { removeCameraListener(cameraBridge) } }
-                cameraPositionState.window = null
-            }
+            onDispose { cameraPositionState.detach(window) }
         }
 
         var prevProps by remember(window) { mutableStateOf<LocationProperties?>(null) }

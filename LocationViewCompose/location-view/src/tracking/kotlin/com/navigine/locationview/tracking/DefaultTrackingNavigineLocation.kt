@@ -4,6 +4,7 @@ import android.content.ComponentCallbacks2
 import android.content.res.Configuration
 import android.util.Log
 import android.view.View
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Composition
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -16,7 +17,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCompositionContext
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
@@ -24,6 +24,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.navigine.idl.java.LiveDataManager
+import com.navigine.idl.java.LiveNotificationsManager
 import com.navigine.idl.java.LiveObjectsLayer
 import com.navigine.idl.java.LiveObjectsLayerFilter
 import com.navigine.idl.java.LiveObjectsLayerListener
@@ -36,7 +37,6 @@ import com.navigine.locationview.NavigineMapComposable
 import com.navigine.locationview.camera.NavCameraPositionState
 import com.navigine.locationview.camera.rememberNavCameraPositionState
 import com.navigine.locationview.effects.LocalLocationWindow
-import com.navigine.locationview.internal.listeners.CameraListenerBridge
 import com.navigine.locationview.internal.node.LocationApplier
 import com.navigine.locationview.internal.node.LocationRootNode
 import com.navigine.locationview.internal.node.ifValid
@@ -52,10 +52,8 @@ import com.navigine.locationview.settings.OutdoorMapConfig
 import com.navigine.locationview.tracking.internal.DefaultTrackingViewHolder
 import com.navigine.locationview.utils.findGlChild
 import com.navigine.locationview.utils.setChildrenGone
-import com.navigine.view.DefaultNavigineView
 import com.navigine.view.DefaultNavigineViewConfig
 import com.navigine.view.DefaultTrackingView
-import java.util.ArrayList
 
 private const val TAG = "DefaultTrackingLocation"
 
@@ -99,6 +97,7 @@ private const val TAG = "DefaultTrackingLocation"
  *     modifier = Modifier.fillMaxSize(),
  *     liveDataManager = liveDataManager,
  *     objectListManager = objectListManager,
+ *     liveNotificationsManager = liveNotificationsManager
  * )
  * ```
  *
@@ -115,6 +114,7 @@ private const val TAG = "DefaultTrackingLocation"
  *     modifier = Modifier.fillMaxSize(),
  *     liveDataManager = liveDataManager,
  *     objectListManager = objectListManager,
+ *     liveNotificationsManager = liveNotificationsManager
  * )
  * ```
  *
@@ -124,6 +124,7 @@ private const val TAG = "DefaultTrackingLocation"
  *     modifier = Modifier.fillMaxSize(),
  *     liveDataManager = liveDataManager,
  *     objectListManager = objectListManager,
+ *     liveNotificationsManager = liveNotificationsManager
  *     liveObjectsLayerConfig = LiveObjectsLayerConfig(
  *         mode = LiveObjectsLayerMode.ZONES,
  *     ),
@@ -139,6 +140,7 @@ private const val TAG = "DefaultTrackingLocation"
  *     modifier = Modifier.fillMaxSize(),
  *     liveDataManager = liveDataManager,
  *     objectListManager = objectListManager,
+ *     liveNotificationsManager = liveNotificationsManager
  *     liveObjectsLayerConfig = LiveObjectsLayerConfig(
  *         tracksEnabled = true,
  *         filter = LiveObjectsLayerFilter(
@@ -157,6 +159,7 @@ private const val TAG = "DefaultTrackingLocation"
  *     modifier = Modifier.fillMaxSize(),
  *     liveDataManager = liveDataManager,
  *     objectListManager = objectListManager,
+ *     liveNotificationsManager = liveNotificationsManager
  * ) {
  *     Polyline(points = plannedRoute, color = Color.Blue, width = 3f)
  * }
@@ -185,6 +188,9 @@ private const val TAG = "DefaultTrackingLocation"
  * @param objectListManager Configured [ObjectListManager] — source of pin style
  * (color, size, icon URL) for live object icons. Same `null`-until-ready contract
  * as [liveDataManager].
+ * @param liveNotificationsManager Configured [LiveNotificationsManager] — drives title-outline blinking for objects
+ * with an active notification condition. Required by the SDK to bind the layer:
+ * same null-until-ready contract as [liveDataManager].
  * @param liveObjectsLayerConfig Visibility, clustering, footprint tracks, rendering
  * mode ([LiveObjectsLayerMode.OBJECTS] vs [LiveObjectsLayerMode.ZONES]), and map
  * filter for the live layer. Applied reactively once the layer is bound; has no
@@ -214,7 +220,6 @@ private const val TAG = "DefaultTrackingLocation"
  * @since 2.26.2
  */
 @Composable
-@NavigineMapComposable
 public fun DefaultTrackingNavigineLocation(
     modifier: Modifier = Modifier,
     cameraPositionState: NavCameraPositionState = rememberNavCameraPositionState(),
@@ -226,6 +231,7 @@ public fun DefaultTrackingNavigineLocation(
     widgetConfig: DefaultTrackingWidgetConfig = DefaultTrackingWidgetConfig.Default,
     liveDataManager: LiveDataManager?,
     objectListManager: ObjectListManager?,
+    liveNotificationsManager: LiveNotificationsManager?,
     liveObjectsLayerConfig: LiveObjectsLayerConfig = LiveObjectsLayerConfig.Default,
     isVisible: Boolean = true,
     onObjectClick: ((LiveTrackedObjectInfo) -> Unit)? = null,
@@ -238,6 +244,7 @@ public fun DefaultTrackingNavigineLocation(
     val lifecycleOwner = LocalLifecycleOwner.current
     val viewHolder = remember(context) { DefaultTrackingViewHolder() }
     val windowState: MutableState<LocationWindow?> = remember { mutableStateOf(null) }
+    val cameraStateRef = rememberUpdatedState(cameraPositionState)
     val onWindowReadyState = rememberUpdatedState(onWindowReady)
 
     // Creation-time only: DefaultTrackingView has no post-creation setter for chrome config.
@@ -249,10 +256,16 @@ public fun DefaultTrackingNavigineLocation(
         modifier = modifier,
         factory = remember(context) {
             {
-                viewHolder.createView(context, initialViewConfig, initialZoomConfig, initialFloorConfig)
+                viewHolder.createView(
+                    context,
+                    initialViewConfig,
+                    initialZoomConfig,
+                    initialFloorConfig
+                )
                     .also { lv ->
                         val win = lv.locationWindow
                         windowState.value = win
+                        cameraStateRef.value.attach(win)
                         onWindowReadyState.value.invoke(win)
                     }
             }
@@ -323,17 +336,9 @@ public fun DefaultTrackingNavigineLocation(
         DisposableEffect(window, cameraPositionState) {
             if (window == null) return@DisposableEffect onDispose {}
 
-            cameraPositionState.window = window
-            val cameraBridge = CameraListenerBridge(cameraPositionState)
-            window.ifValid {
-                runCatching { addCameraListener(cameraBridge) }
-                    .onFailure { Log.e(TAG, "Failed to add camera listener", it) }
-            }
+            cameraPositionState.attach(window) // idempotent, needed when changing cameraPositionState
 
-            onDispose {
-                window.ifValid { runCatching { removeCameraListener(cameraBridge) } }
-                cameraPositionState.window = null
-            }
+            onDispose { cameraPositionState.detach(window) }
         }
 
         var prevProps by remember(window) { mutableStateOf<LocationProperties?>(null) }
@@ -358,40 +363,36 @@ public fun DefaultTrackingNavigineLocation(
         // replaces any previously bound layer, so this must not re-run on every recomposition —
         // gated by LaunchedEffect keys, not called from SideEffect.
         var liveObjectsLayer by remember { mutableStateOf<LiveObjectsLayer?>(null) }
+        var prevLayerConfig by remember { mutableStateOf<LiveObjectsLayerConfig?>(null) }
+        val layerConfigState = rememberUpdatedState(liveObjectsLayerConfig)
         val trackingView = viewHolder.view
 
-        LaunchedEffect(trackingView, liveDataManager, objectListManager) {
-            if (trackingView != null && liveDataManager != null && objectListManager != null && windowState.value?.isValid == true) {
-                trackingView.bindLiveDataManager(liveDataManager, objectListManager)
-                liveObjectsLayer = trackingView.liveObjectsLayer
-            }
+        LaunchedEffect(trackingView, liveDataManager, objectListManager, liveNotificationsManager) {
+            if (trackingView == null || liveDataManager == null || objectListManager == null ||
+                liveNotificationsManager == null || windowState.value?.isValid != true
+            ) return@LaunchedEffect
+
+            trackingView.bindLiveDataManager(
+                liveDataManager,
+                objectListManager,
+                liveNotificationsManager
+            )
+
+            val layer = trackingView.liveObjectsLayer ?: return@LaunchedEffect
+            if (layer === liveObjectsLayer) return@LaunchedEffect
+
+            val config = layerConfigState.value
+            applyLiveLayerConfig(layer, config, prev = null)
+            prevLayerConfig = config
+            liveObjectsLayer = layer
         }
 
-        var prevLayerConfig by remember { mutableStateOf<LiveObjectsLayerConfig?>(null) }
 
         SideEffect {
-            val layer = liveObjectsLayer
-            if (layer != null && layer.isValid) {
-                val prev = prevLayerConfig
-                if (prev == null || prev.visible != liveObjectsLayerConfig.visible) {
-                    layer.setVisible(liveObjectsLayerConfig.visible)
-                }
-                if (prev == null || prev.clusteringEnabled != liveObjectsLayerConfig.clusteringEnabled) {
-                    layer.setClusteringEnabled(liveObjectsLayerConfig.clusteringEnabled)
-                }
-                if (prev == null || prev.tracksEnabled != liveObjectsLayerConfig.tracksEnabled) {
-                    layer.setTracksEnabled(liveObjectsLayerConfig.tracksEnabled)
-                }
-                if (prev == null || prev.mode != liveObjectsLayerConfig.mode) {
-                    layer.setMode(liveObjectsLayerConfig.mode)
-                }
-                if (prev == null || prev.filter != liveObjectsLayerConfig.filter) {
-                    // null filter object == "show all"; expressed as explicit null allow-lists,
-                    // not passed as a null LiveObjectsLayerFilter reference (contract unconfirmed for null).
-                    layer.setFilter(liveObjectsLayerConfig.filter ?: LiveObjectsLayerFilter(null, null, null))
-                }
-                prevLayerConfig = liveObjectsLayerConfig
-            }
+            val layer = liveObjectsLayer ?: return@SideEffect
+            if (!layer.isValid) return@SideEffect
+            applyLiveLayerConfig(layer, liveObjectsLayerConfig, prevLayerConfig)
+            prevLayerConfig = liveObjectsLayerConfig
         }
 
         val onObjectClickState = rememberUpdatedState(onObjectClick)
@@ -434,5 +435,22 @@ public fun DefaultTrackingNavigineLocation(
 
             onDispose { composition.dispose() }
         }
+    }
+}
+
+private fun applyLiveLayerConfig(
+    layer: LiveObjectsLayer,
+    config: LiveObjectsLayerConfig,
+    prev: LiveObjectsLayerConfig?,
+) {
+    if (prev == null || prev.visible != config.visible) layer.isVisible = config.visible
+    if (prev == null || prev.clusteringEnabled != config.clusteringEnabled) {
+        layer.isClusteringEnabled = config.clusteringEnabled
+    }
+    if (prev == null || prev.tracksEnabled != config.tracksEnabled) layer.isTracksEnabled = config.tracksEnabled
+    if (prev == null || prev.mode != config.mode) layer.mode = config.mode
+    if (prev == null || prev.filter != config.filter) {
+        // null config filter == "show all", expressed as explicit null allow-lists.
+        layer.filter = config.filter ?: LiveObjectsLayerFilter(null, null, null)
     }
 }
