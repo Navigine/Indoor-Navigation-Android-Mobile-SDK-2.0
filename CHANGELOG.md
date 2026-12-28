@@ -2,6 +2,13 @@
 All notable changes to this project will be documented in this file
 adheres to [Semantic Versioning](http://semver.org/).
 
+## 2.31.0
+* Fixed Flutter Android cold start: `initNavigineSdk()` no longer calls JNI `onDartVMCreated` before `libnavigine` is loaded into Java.
+* Added **NavigineAuthManager** (`NavigineSdk.getAuthManager`): password login, Google/Microsoft id-token exchange, refresh-token login, and logout. After a successful login the SDK applies the user hash. `setUserHash` remains for on-prem and existing integrators.
+* Breaking: **NavigineSdk.setServer** and **TrackingSdk.setServer** take one bootstrap origin. The SDK loads `{origin}/mobile/domains` and applies `auth_url`, `mobile_url`, `api_url` and `imt_url` from the response or from the last successful cache. Until that config is available, service URLs stay empty. **DomainsListener** reports success or a fetch error when no cached config exists. A later change of those URLs is applied without reinstalling the app.
+* Breaking: **TrackingSdk.setConfig** and **Config** are removed. Use **TrackingSdk.setServer**.
+* Breaking: **TrackingSdk** uses the shared **NavigineAuthManager**. **AuthManager**, **TrackingAuthListener**, and **TrackingUser** are removed. `TrackingSdk.getAuthManager()` returns **NavigineAuthManager**; tracking managers take that manager. `TrackingAuthStatus` is unchanged.
+
 ## 2.30.1
 * Fixed public Android and Flutter releases to exclude the optional Tracking SDK and its generated Dart bindings.
 
